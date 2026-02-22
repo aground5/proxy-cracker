@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Proxy Cracker Control Plane</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-a: #08122c;
+      --bg-b: #102c44;
+      --panel: rgba(255, 255, 255, 0.09);
+      --panel-border: rgba(255, 255, 255, 0.2);
+      --text: #e8f3ff;
+      --muted: #b6d0e9;
+      --good: #7df7b6;
+      --warn: #ffd981;
+      --bad: #ff8585;
+      --accent: #62d0ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: "Space Grotesk", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, #154f89 0%, transparent 35%),
+        radial-gradient(circle at 85% 20%, #1f6675 0%, transparent 35%),
+        linear-gradient(145deg, var(--bg-a), var(--bg-b));
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 22px 16px 30px;
+    }
+    .headline {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.7vw, 2rem);
+      letter-spacing: 0.01em;
+    }
+    .sub {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    .grid {
+      display: grid;
+      gap: 12px;
+    }
+    .cards {
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      margin-bottom: 14px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      backdrop-filter: blur(6px);
+      padding: 12px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.04);
+    }
+    .card-title { color: var(--muted); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .card-value { margin-top: 4px; font-size: 1.2rem; font-weight: 700; }
+    .layout {
+      grid-template-columns: 1.1fr 1fr;
+      align-items: start;
+    }
+    .panel h2 { margin: 0 0 8px; font-size: 1.02rem; letter-spacing: 0.02em; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+      padding: 7px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { color: #cde4f8; font-weight: 600; }
+    .chip {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.75rem;
+      border: 1px solid transparent;
+    }
+    .chip.ok { color: var(--good); border-color: rgba(125,247,182,0.45); }
+    .chip.warn { color: var(--warn); border-color: rgba(255,217,129,0.45); }
+    .chip.bad { color: var(--bad); border-color: rgba(255,133,133,0.45); }
+    .log {
+      max-height: 310px;
+      overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .log-line { padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.12); }
+    .muted { color: var(--muted); }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.25);
+      color: var(--text);
+      background: rgba(5, 16, 34, 0.45);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .field {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .field input[type="number"] {
+      width: 72px;
+    }
+    .field input[type="number"],
+    .field input[type="text"] {
+      border: 1px solid rgba(255,255,255,0.25);
+      color: var(--text);
+      background: rgba(6, 19, 39, 0.5);
+      border-radius: 8px;
+      padding: 4px 6px;
+      font-size: 0.78rem;
+    }
+    .field input[type="checkbox"] {
+      transform: scale(1.05);
+      accent-color: #2aa6d7;
+    }
+    .sources-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .sources-table-wrap {
+      max-height: 220px;
+      overflow: auto;
+    }
+    .source-urls {
+      white-space: pre-wrap;
+      word-break: break-all;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .sources-editor {
+      width: 100%;
+      min-height: 220px;
+      resize: vertical;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(0, 0, 0, 0.2);
+      color: var(--text);
+      padding: 10px;
+      font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      line-height: 1.35;
+    }
+    .status-good { color: var(--good); }
+    .status-bad { color: var(--bad); }
+    .footer { margin-top: 10px; color: var(--muted); font-size: 0.78rem; }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      .sources-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="headline">
+      <div>
+        <h1>Proxy Cracker Control Plane</h1>
+        <div class="sub">discovery → validation → session bootstrap → crawl → telemetry</div>
+      </div>
+      <div class="sub">WS: <span id="wsStatus">connecting...</span></div>
+    </div>
+
+    <section class="grid cards">
+      <div class="panel"><div class="card-title">Active Proxies</div><div id="activeProxies" class="card-value">-</div></div>
+      <div class="panel"><div class="card-title">Checking Proxies</div><div id="checkingProxies" class="card-value">-</div></div>
+      <div class="panel"><div class="card-title">Isolated Proxies</div><div id="isolatedProxies" class="card-value">-</div></div>
+      <div class="panel"><div class="card-title">Queued Tasks</div><div id="queuedTasks" class="card-value">-</div></div>
+      <div class="panel"><div class="card-title">Assigned Tasks</div><div id="assignedTasks" class="card-value">-</div></div>
+      <div class="panel"><div class="card-title">Online Bots</div><div id="onlineBots" class="card-value">-</div></div>
+    </section>
+
+    <section class="panel" style="margin-bottom: 12px;">
+      <h2>Discovery Sources</h2>
+      <div class="toolbar">
+        <button id="reloadSourcesBtn" class="btn" type="button">Reload Sources</button>
+        <button id="saveSourcesBtn" class="btn" type="button">Save Changes</button>
+        <button id="runDiscoverBtn" class="btn" type="button">Discover Now</button>
+        <label class="field">Geo Pages <input id="discoverGeonodePages" type="number" min="0" value="1" /></label>
+        <label class="field">Max <input id="discoverMaxProxies" type="number" min="1" max="5000" value="120" /></label>
+        <label class="field">Timeout <input id="discoverTimeoutSec" type="number" min="1" value="20" /></label>
+        <label class="field">RPS <input id="discoverDefaultRps" type="number" min="0.1" step="0.1" value="1.0" /></label>
+        <label class="field"><input id="discoverShuffle" type="checkbox" checked /> Shuffle</label>
+        <span id="discoverStatus" class="muted">idle</span>
+        <span id="sourcesStatus" class="muted">loading...</span>
+      </div>
+      <div class="sources-layout">
+        <div class="sources-table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Name</th><th>Kind</th><th>Enabled</th><th>URLs</th></tr></thead>
+            <tbody id="sourcesBody"></tbody>
+          </table>
+        </div>
+        <div>
+          <div class="muted" style="margin-bottom: 6px;">Edit JSON and save. format: [{name, kind, enabled, urls[]}]</div>
+          <textarea id="sourcesEditor" class="sources-editor"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid layout">
+      <div class="grid">
+        <div class="panel">
+          <h2>Jobs</h2>
+          <table>
+            <thead><tr><th>ID</th><th>Status</th><th>Progress</th><th>Profile</th></tr></thead>
+            <tbody id="jobsBody"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Proxies (Top 100)</h2>
+          <table>
+            <thead><tr><th>Proxy</th><th>State</th><th>Success</th><th>Fail</th><th>C.Fail</th></tr></thead>
+            <tbody id="proxiesBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="panel">
+          <h2>Bots</h2>
+          <table>
+            <thead><tr><th>Name</th><th>Status</th><th>Task</th><th>Last Heartbeat</th></tr></thead>
+            <tbody id="botsBody"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Realtime Events</h2>
+          <div id="eventsLog" class="log"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">Auto refresh: 5s snapshot + websocket streaming</div>
+  </div>
+
+  <script>
+    const fmtAgo = (iso) => {
+      if (!iso) return "-";
+      const s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+      if (s < 60) return `${s}s ago`;
+      if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+      return `${Math.floor(s / 3600)}h ago`;
+    };
+
+    const stateChip = (s) => {
+      const cls = (s === "ACTIVE" || s === "ONLINE") ? "ok" : (s === "CHECKING" || s === "QUEUED" || s === "ASSIGNED") ? "warn" : "bad";
+      return `<span class="chip ${cls}">${s}</span>`;
+    };
+
+    const escapeHtml = (value) => String(value)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll("\"", "&quot;")
+      .replaceAll("'", "&#39;");
+
+    const el = (id) => document.getElementById(id);
+    const eventsLog = el("eventsLog");
+    const sourcesStatusEl = el("sourcesStatus");
+    const saveSourcesBtn = el("saveSourcesBtn");
+    const reloadSourcesBtn = el("reloadSourcesBtn");
+    const runDiscoverBtn = el("runDiscoverBtn");
+    const discoverStatusEl = el("discoverStatus");
+
+    function addEventLine(line) {
+      const div = document.createElement("div");
+      div.className = "log-line";
+      div.textContent = line;
+      eventsLog.prepend(div);
+      while (eventsLog.children.length > 180) {
+        eventsLog.removeChild(eventsLog.lastChild);
+      }
+    }
+
+    function setSourcesStatus(message, isError = false) {
+      sourcesStatusEl.textContent = message;
+      sourcesStatusEl.className = isError ? "status-bad" : "status-good";
+    }
+
+    function setDiscoverStatus(message, isError = false) {
+      discoverStatusEl.textContent = message;
+      discoverStatusEl.className = isError ? "status-bad" : "status-good";
+    }
+
+    async function loadDiscoverySources() {
+      try {
+        setSourcesStatus("loading...");
+        reloadSourcesBtn.disabled = true;
+        const res = await fetch("/api/discovery/sources");
+        if (!res.ok) {
+          throw new Error(await res.text());
+        }
+        const sources = await res.json();
+        const rows = sources.map((s, idx) => `<tr>
+          <td>${idx + 1}</td>
+          <td>${escapeHtml(s.name)}</td>
+          <td>${escapeHtml(s.kind)}</td>
+          <td><span class="chip ${s.enabled ? "ok" : "bad"}">${s.enabled ? "ENABLED" : "DISABLED"}</span></td>
+          <td class="source-urls">${escapeHtml((s.urls || []).join("\\n"))}</td>
+        </tr>`);
+        el("sourcesBody").innerHTML = rows.join("") || `<tr><td colspan="5" class="muted">no sources</td></tr>`;
+        const editable = sources.map((s) => ({
+          name: s.name,
+          kind: s.kind,
+          enabled: !!s.enabled,
+          urls: s.urls || [],
+        }));
+        el("sourcesEditor").value = JSON.stringify(editable, null, 2);
+        setSourcesStatus(`loaded ${sources.length} sources`);
+      } catch (error) {
+        setSourcesStatus(`failed to load: ${error}`, true);
+      } finally {
+        reloadSourcesBtn.disabled = false;
+      }
+    }
+
+    async function saveDiscoverySources() {
+      let parsed;
+      try {
+        parsed = JSON.parse(el("sourcesEditor").value);
+        if (!Array.isArray(parsed)) {
+          throw new Error("JSON root must be an array");
+        }
+      } catch (error) {
+        setSourcesStatus(`invalid JSON: ${error.message || error}`, true);
+        return;
+      }
+
+      saveSourcesBtn.disabled = true;
+      try {
+        const res = await fetch("/api/discovery/sources", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sources: parsed }),
+        });
+        if (!res.ok) {
+          const body = await res.text();
+          throw new Error(body);
+        }
+        await loadDiscoverySources();
+        setSourcesStatus("saved");
+        addEventLine(`[${new Date().toLocaleTimeString()}] discovery_sources_updated {"count": ${parsed.length}}`);
+      } catch (error) {
+        setSourcesStatus(`save failed: ${error}`, true);
+      } finally {
+        saveSourcesBtn.disabled = false;
+      }
+    }
+
+    async function runDiscover() {
+      const geonodePages = Number(el("discoverGeonodePages").value || "0");
+      const maxProxies = Number(el("discoverMaxProxies").value || "0");
+      const timeoutSec = Number(el("discoverTimeoutSec").value || "0");
+      const defaultRps = Number(el("discoverDefaultRps").value || "0");
+      const shuffle = !!el("discoverShuffle").checked;
+
+      if (!Number.isFinite(geonodePages) || geonodePages < 0) {
+        setDiscoverStatus("invalid geonode pages", true);
+        return;
+      }
+      if (!Number.isFinite(maxProxies) || maxProxies < 1 || maxProxies > 5000) {
+        setDiscoverStatus("invalid max proxies", true);
+        return;
+      }
+      if (!Number.isFinite(timeoutSec) || timeoutSec <= 0) {
+        setDiscoverStatus("invalid timeout", true);
+        return;
+      }
+      if (!Number.isFinite(defaultRps) || defaultRps <= 0) {
+        setDiscoverStatus("invalid default rps", true);
+        return;
+      }
+
+      runDiscoverBtn.disabled = true;
+      setDiscoverStatus("discovering...");
+      try {
+        const res = await fetch("/api/proxies/discover", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            default_rps: defaultRps,
+            timeout_sec: timeoutSec,
+            geonode_pages: geonodePages,
+            max_proxies: maxProxies,
+            shuffle,
+          }),
+        });
+        const body = await res.json();
+        if (!res.ok || !body.ok) {
+          throw new Error(JSON.stringify(body));
+        }
+        const data = body.data || {};
+        setDiscoverStatus(`ok: discovered=${data.discovered || 0}, created=${data.created || 0}`);
+        addEventLine(
+          `[${new Date().toLocaleTimeString()}] discover result ${JSON.stringify({
+            discovered: data.discovered || 0,
+            created: data.created || 0,
+            updated: data.updated || 0,
+          })}`
+        );
+        await loadDashboard();
+      } catch (error) {
+        setDiscoverStatus(`discover failed: ${error}`, true);
+      } finally {
+        runDiscoverBtn.disabled = false;
+      }
+    }
+
+    async function loadBots() {
+      const res = await fetch("/api/bots");
+      const bots = await res.json();
+      const rows = bots.map((b) => `<tr>
+        <td>${b.name}</td>
+        <td>${stateChip(b.status)}</td>
+        <td class="muted">${b.current_task_id || "-"}</td>
+        <td class="muted">${fmtAgo(b.last_heartbeat_at)}</td>
+      </tr>`);
+      el("botsBody").innerHTML = rows.join("") || `<tr><td colspan="4" class="muted">no bots</td></tr>`;
+    }
+
+    async function loadDashboard() {
+      const res = await fetch("/api/dashboard");
+      const data = await res.json();
+      const ps = data.proxy_state_counts || {};
+      const ts = data.task_status_counts || {};
+      const bs = data.bot_status_counts || {};
+      el("activeProxies").textContent = ps.ACTIVE || 0;
+      el("checkingProxies").textContent = ps.CHECKING || 0;
+      el("isolatedProxies").textContent = ps.ISOLATED || 0;
+      el("queuedTasks").textContent = ts.QUEUED || 0;
+      el("assignedTasks").textContent = ts.ASSIGNED || 0;
+      el("onlineBots").textContent = bs.ONLINE || 0;
+
+      const jobRows = (data.jobs || []).map((j) => {
+        const done = (j.success_count || 0) + (j.failed_count || 0);
+        return `<tr>
+          <td class="muted">${j.id.slice(0, 8)}</td>
+          <td>${stateChip(j.status)}</td>
+          <td>${done}/${j.target_count} (ok:${j.success_count}, fail:${j.failed_count})</td>
+          <td>${j.profile}</td>
+        </tr>`;
+      });
+      el("jobsBody").innerHTML = jobRows.join("") || `<tr><td colspan="4" class="muted">no jobs</td></tr>`;
+
+      const proxyRows = (data.proxies || []).slice(0, 100).map((p) => `<tr>
+        <td class="muted">${p.proxy_url}</td>
+        <td>${stateChip(p.state)}</td>
+        <td>${p.total_successes}</td>
+        <td>${p.total_failures}</td>
+        <td>${p.consecutive_failures}</td>
+      </tr>`);
+      el("proxiesBody").innerHTML = proxyRows.join("") || `<tr><td colspan="5" class="muted">no proxies</td></tr>`;
+
+      const recent = (data.recent_events || []).slice(0, 40).reverse();
+      eventsLog.innerHTML = "";
+      for (const ev of recent) {
+        addEventLine(`[${new Date(ev.created_at).toLocaleTimeString()}] ${ev.event_type} ${JSON.stringify(ev.payload || {})}`);
+      }
+    }
+
+    let ws = null;
+    let wsReconnectTimer = null;
+    let wsReconnectAttempts = 0;
+    let wsOpenedAtMs = 0;
+    const WS_BASE_BACKOFF_MS = 1000;
+    const WS_MAX_BACKOFF_MS = 30000;
+    const WS_STABLE_MS = 8000;
+
+    function wsBackoffDelayMs() {
+      const expo = WS_BASE_BACKOFF_MS * (2 ** Math.min(wsReconnectAttempts, 6));
+      const jitter = Math.floor(Math.random() * 300);
+      return Math.min(WS_MAX_BACKOFF_MS, expo + jitter);
+    }
+
+    function scheduleWsReconnect() {
+      if (wsReconnectTimer) return;
+      const delay = wsBackoffDelayMs();
+      el("wsStatus").textContent = `reconnecting in ${Math.ceil(delay / 1000)}s`;
+      wsReconnectTimer = setTimeout(() => {
+        wsReconnectTimer = null;
+        openWs();
+      }, delay);
+    }
+
+    function openWs() {
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        return;
+      }
+      const wsProtocol = location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${wsProtocol}://${location.host}/ws/telemetry`);
+      ws.onopen = () => {
+        if (wsReconnectTimer) {
+          clearTimeout(wsReconnectTimer);
+          wsReconnectTimer = null;
+        }
+        wsOpenedAtMs = Date.now();
+        wsReconnectAttempts = 0;
+        el("wsStatus").textContent = "live";
+      };
+      ws.onclose = () => {
+        const lifetime = wsOpenedAtMs ? (Date.now() - wsOpenedAtMs) : 0;
+        ws = null;
+        if (lifetime > 0 && lifetime < WS_STABLE_MS) {
+          wsReconnectAttempts += 1;
+        } else {
+          wsReconnectAttempts = Math.max(0, wsReconnectAttempts - 1);
+        }
+        scheduleWsReconnect();
+      };
+      ws.onerror = () => {
+        el("wsStatus").textContent = "socket error";
+      };
+      ws.onmessage = (msg) => {
+        try {
+          const ev = JSON.parse(msg.data);
+          if ((ev.type || ev.event_type) === "heartbeat") {
+            return;
+          }
+          const ts = ev.created_at ? new Date(ev.created_at).toLocaleTimeString() : new Date().toLocaleTimeString();
+          addEventLine(`[${ts}] ${ev.type || ev.event_type} ${JSON.stringify(ev.payload || {})}`);
+        } catch {
+          addEventLine(msg.data);
+        }
+      };
+    }
+
+    (async () => {
+      await loadDashboard();
+      await loadBots();
+      await loadDiscoverySources();
+      openWs();
+      reloadSourcesBtn.addEventListener("click", () => loadDiscoverySources());
+      saveSourcesBtn.addEventListener("click", () => saveDiscoverySources());
+      runDiscoverBtn.addEventListener("click", () => runDiscover());
+      window.addEventListener("online", () => openWs());
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          openWs();
+        }
+      });
+      setInterval(async () => {
+        await loadDashboard();
+        await loadBots();
+      }, 5000);
+    })();
+  </script>
+</body>
+</html>
